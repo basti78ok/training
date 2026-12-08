@@ -248,7 +248,7 @@ select{min-height:44px;border-radius:12px;border:1px solid var(--line);backgroun
   <div class="srow"><button class="btn pri" id="saveGh">GitHub-Schlüssel speichern</button><button class="btn" id="delGh">Löschen</button></div>
   <label>Daten</label>
   <p class="sm" style="margin:0" id="setInfo"></p>
-  <p class="sm" style="margin:8px 0 0">Der Knopf oben startet ein sofortiges Garmin-Update. Es dauert ein paar Minuten, dein Computer muss dafür an sein.</p>
+  <p class="sm" style="margin:8px 0 0">Der Knopf oben startet ein sofortiges Update. Es dauert meist 1 bis 3 Minuten, dein Computer muss dafür nicht an sein.</p>
   <label>Gerät</label>
   <div class="srow"><button class="btn" id="logout">Passwort auf diesem Handy vergessen</button><button class="btn" id="closeSet">Schließen</button></div>
 </div></div>
@@ -593,35 +593,31 @@ async function startUpdate(){
   if(!LS.get('tr_gh')){await load(true);openSettings('Damit der Knopf ein neues Garmin-Update startet, trag hier deinen GitHub-Schlüssel ein. Bis dahin lädt er nur den letzten Stand.');return}
   b.disabled=true;t.textContent='Starte Update …';
   try{
-    const r=await fetch(GH+'/workflows/fire.yml/dispatches',{method:'POST',headers:{...ghHead(),'Content-Type':'application/json'},body:JSON.stringify({ref:'main'})});
+    const r=await fetch(GH+'/workflows/update.yml/dispatches',{method:'POST',headers:{...ghHead(),'Content-Type':'application/json'},body:JSON.stringify({ref:'main'})});
     if(r.status!==204&&r.status!==200){let m='';try{m=(await r.json()).message||''}catch(x){}b.disabled=false;t.textContent='Start fehlgeschlagen';
       note('Update nicht gestartet (GitHub meldet '+r.status+(m?': '+m:'')+'). '+(r.status===401?'Der GitHub-Schlüssel ist ungültig oder abgelaufen.':r.status===403||r.status===404?'Der GitHub-Schlüssel hat keinen Zugriff: Er braucht das Repository „training“ und bei „Actions“ das Recht „Read and write“.':'Versuch es gleich nochmal.'));return}
   }catch(e){b.disabled=false;t.textContent='Start fehlgeschlagen';note('Update nicht gestartet: keine Verbindung zu GitHub ('+(e&&e.message||'Netzwerkfehler')+').');return}
   note('');
   pend={since:Date.now(),base:(S.status&&S.status.updatedAt)||'',checked:false};
-  t.textContent='Update läuft, ca. 3–8 Min …';poll();
+  t.textContent='Update läuft …';setTimeout(poll,15000);
 }
-async function checkRun(){
-  try{const r=await fetch(GH+'/runs?event=workflow_dispatch&per_page=1',{headers:ghHead(),cache:'no-store'});if(!r.ok)return;
-    const run=((await r.json()).workflow_runs||[])[0];
-    if(run&&run.status==='completed'&&run.conclusion!=='success'&&new Date(run.created_at).getTime()>pend.since-60000){pend=null;$('#syncBtn').disabled=false;$('#syncTxt').textContent='Start fehlgeschlagen';note('GitHub hat das Update angestoßen, aber Claude hat den Start abgelehnt. Prüf das Secret ROUTINE_TOKEN im Repository (Settings → Secrets and variables → Actions).')}
-  }catch(e){}
-}
+async function lastRun(){
+  try{const r=await fetch(GH+'/workflows/update.yml/runs?event=workflow_dispatch&per_page=1',{headers:ghHead(),cache:'no-store'});if(!r.ok)return null;
+    const run=((await r.json()).workflow_runs||[])[0];return run&&new Date(run.created_at).getTime()>pend.since-90000?run:null}catch(e){return null}}
+function finish(msg,isErr){pend=null;$('#syncBtn').disabled=false;if(isErr){$('#syncTxt').textContent='Update fehlgeschlagen';note(msg)}else{note('');syncLabel()}}
 async function poll(){
   if(!pend)return;
   const age=Date.now()-pend.since;
-  if(age>90000&&!pend.checked){pend.checked=true;await checkRun();if(!pend)return}
-  await load(false);
-  if(!pend)return;
-  const now=(S.status&&S.status.updatedAt)||'';
-  if(now&&now!==pend.base){pend=null;$('#syncBtn').disabled=false;syncLabel();return}
-  if(age>20*60000){pend=null;$('#syncBtn').disabled=false;$('#syncTxt').textContent='Kein neues Update';note('Seit 20 Minuten sind keine neuen Daten angekommen. Ist dein Computer an und die Claude-App offen?');return}
-  $('#syncTxt').textContent='Update läuft … '+Math.floor(age/60000)+' Min';
-  setTimeout(poll,30000);
+  if(!pend.done){const run=await lastRun();if(run&&run.status==='completed'){if(run.conclusion!=='success'){finish('Das Update ist auf GitHub fehlgeschlagen. Meist fehlt eines der Secrets GARMIN_API_KEY, ANTHROPIC_API_KEY oder TRAINING_KEY im Repository (Settings → Secrets and variables → Actions).',true);return}pend.done=Date.now()}}
+  if(pend.done){await load(false);if(!pend)return;const now=(S.status&&S.status.updatedAt)||'';if(now&&now!==pend.base){finish();return}
+    if(Date.now()-pend.done>5*60000){finish('Das Update ist durchgelaufen, aber die neuen Daten sind noch nicht da. Tipp gleich nochmal auf den Knopf oder öffne die App neu.',true);return}}
+  if(age>12*60000){finish('Das Update hat zu lange gedauert. Versuch es nochmal.',true);return}
+  $('#syncTxt').textContent=(pend.done?'Lade neue Daten … ':'Update läuft … ')+Math.floor(age/60000)+' Min';
+  setTimeout(poll,15000);
 }
 $('#syncBtn').addEventListener('click',startUpdate);
 function openSettings(note){$('#setNote').textContent=note||'';$('#ghKey').value='';$('#ghKey').placeholder=LS.get('tr_gh')?'GitHub-Schlüssel gespeichert':'github_pat_…';$('#apiKey').value='';$('#apiKey').placeholder=LS.get('tr_key')?'Schlüssel gespeichert (zum Ändern neu eingeben)':'sk-ant-…';
-  const st=S.status||{};$('#setInfo').textContent=(st.updatedAt?'Letztes Update: '+new Date(st.updatedAt).toLocaleString('de-DE',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'})+' Uhr. ':'')+'Automatische Updates: '+((S.config&&S.config.schedule)||'täglich 6:43, ca. 19:00 und 20:43 Uhr')+'. Dein Computer muss dafür an sein.';
+  const st=S.status||{};$('#setInfo').textContent=(st.updatedAt?'Letztes Update: '+new Date(st.updatedAt).toLocaleString('de-DE',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'})+' Uhr. ':'')+'Automatische Updates: täglich gegen 6:45, 19:05 und 20:45 Uhr, auch wenn dein Computer aus ist.';
   $('#sheet').hidden=false}
 $('#setBtn').addEventListener('click',()=>openSettings(''));
 $('#closeSet').addEventListener('click',()=>{$('#sheet').hidden=true});
