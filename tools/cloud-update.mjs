@@ -142,7 +142,11 @@ const label = process.env.RUN_EVENT === 'workflow_dispatch' ? 'manuell' : (morni
 const errors = [];
 
 const pw = need('TRAINING_KEY'), gkey = need('GARMIN_API_KEY'), akey = need('ANTHROPIC_API_KEY');
-const pk = await privateKey(pw);
+// Tippvarianten vom Handy abfangen (Großschreibung, lange Striche, Leerzeichen)
+const variants = [...new Set([pw, pw.toLowerCase(), pw.replace(/[\u2010-\u2015\u2212]/g, '-'), pw.replace(/\s+/g, ''), pw.toLowerCase().replace(/[\u2010-\u2015\u2212]/g, '-').replace(/\s+/g, '')])];
+let pk = null;
+for (const v of variants) { try { pk = await privateKey(v); break; } catch { /* nächste Variante */ } }
+if (!pk) { console.error('TRAINING_KEY passt nicht zum App-Passwort. Bitte das Secret neu eintragen (kopieren statt tippen).'); process.exit(1); }
 const data = await open(JSON.parse(readFileSync(P('data.enc.json'), 'utf8')), pk);
 if (existsSync(P('updates.ndjson'))) for (const line of readFileSync(P('updates.ndjson'), 'utf8').split('\n')) if (line.trim()) merge(data, await open(JSON.parse(line), pk));
 log(`Stand geladen: ${data.days.length} Tage, ${data.activities.length} Einheiten`);
