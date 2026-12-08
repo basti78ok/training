@@ -534,36 +534,53 @@ let rt=null;const soon=()=>{clearTimeout(rt);rt=setTimeout(renderAll,60)};
 
 /* ---------- Daten ---------- */
 const MODEL='claude-sonnet-5-5';
-let busy=false,lastFetch=0;
+const RSA={name:'RSA-OAEP',hash:'SHA-256'};
+let busy=false,lastFetch=0,PK=null;
 const ub64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
-async function openBox(box,pw){
+async function privKey(pw,box){
   const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);
   const k=await crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt:ub64(box.salt),iterations:box.iter||600000},base,{name:'AES-GCM',length:256},false,['decrypt']);
-  const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:ub64(box.iv)},k,ub64(box.ct));
-  return JSON.parse(new TextDecoder().decode(pt));
+  const pk=await crypto.subtle.decrypt({name:'AES-GCM',iv:ub64(box.iv)},k,ub64(box.ct));
+  return crypto.subtle.importKey('pkcs8',pk,RSA,false,['decrypt']);
 }
+async function openBox(box,pk){
+  const raw=await crypto.subtle.decrypt(RSA,pk,ub64(box.k));
+  const aes=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);
+  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:ub64(box.iv)},aes,ub64(box.ct))));
+}
+function merge(data,d){
+  data.days=data.days||[];data.activities=data.activities||[];data.status=data.status||{};
+  for(const x of d.days||[]){if(!x||!x.date)continue;const i=data.days.findIndex(y=>y.date===x.date);if(i<0)data.days.push({...x});else data.days[i]={...data.days[i],...x}}
+  for(const x of d.activities||[]){if(!x||x.id==null)continue;const id=String(x.id),i=data.activities.findIndex(y=>String(y.id)===id);if(i<0)data.activities.push({...x,id});else data.activities[i]={...data.activities[i],...x,id}}
+  for(const[k,v]of Object.entries(d.status||{})){if(v===null)delete data.status[k];else data.status[k]=v}
+  if(d.plan)data.plan=d.plan;if(d.config)data.config={...(data.config||{}),...d.config};return data}
+async function decryptAll(pk){
+  const data=await openBox(JSON.parse(files.data),pk);
+  for(const line of (files.upd||'').split('\n')){if(!line.trim())continue;try{merge(data,await openBox(JSON.parse(line),pk))}catch(e){console.error('Update-Zeile übersprungen',e)}}
+  return data}
 function apply(d){S.plan=d.plan||null;S.status=d.status||null;S.config=d.config||null;S.days=d.days||[];S.acts=(d.activities||[]).map(a=>({...a,id:String(a.id)}));S.loaded.data=1}
 function saveWishes(){LS.set('tr_wishes',JSON.stringify(S.wishes.slice(0,60)))}
 try{S.wishes=JSON.parse(LS.get('tr_wishes')||'[]')}catch(e){S.wishes=[]}
-let boxText=LS.get('tr_box');
+const files={key:LS.get('tr_keybox'),data:LS.get('tr_data'),upd:LS.get('tr_upd')||''};
 async function unlock(pw,quiet){
-  if(!boxText)return false;
-  try{const d=await openBox(JSON.parse(boxText),pw);apply(d);LS.set('tr_pw',pw);$('#lock').hidden=true;renderAll();return true}
-  catch(e){if(!quiet){$('#gateErr').textContent='Das Passwort passt nicht.'}return false}
+  if(!files.key||!files.data)return false;
+  try{if(!PK||!quiet)PK=await privKey(pw,JSON.parse(files.key))}catch(e){PK=null;if(!quiet)$('#gateErr').textContent='Das Passwort passt nicht.';return false}
+  try{apply(await decryptAll(PK));LS.set('tr_pw',pw);$('#lock').hidden=true;renderAll();return true}
+  catch(e){console.error(e);if(!quiet)$('#gateErr').textContent='Die Daten ließen sich nicht öffnen.';return false}
 }
+async function getText(name){const r=await fetch(name+'?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error(name+' '+r.status);return r.text()}
 async function load(manual){
   if(busy)return;busy=true;const t=$('#syncTxt');if(manual)t.textContent='Lade …';
   try{
-    const r=await fetch('data.enc.json?t='+Date.now(),{cache:'no-store'});
-    if(!r.ok)throw new Error('http '+r.status);
-    const txt=await r.text();JSON.parse(txt);boxText=txt;LS.set('tr_box',txt);lastFetch=Date.now();
-  }catch(e){if(!boxText){busy=false;$('#lock').hidden=false;$('#gateErr').textContent='Keine Verbindung. Bist du online?';return}if(manual){busy=false;t.textContent='Offline, zeige letzten Stand';return}}
+    const [k,d,u]=await Promise.all([files.key?Promise.resolve(files.key):getText('key.enc.json'),getText('data.enc.json'),getText('updates.ndjson').catch(()=> '')]);
+    JSON.parse(k);JSON.parse(d);files.key=k;files.data=d;files.upd=u;LS.set('tr_keybox',k);LS.set('tr_data',d);LS.set('tr_upd',u);lastFetch=Date.now();
+  }catch(e){busy=false;if(!files.data){$('#lock').hidden=false;$('#gateErr').textContent='Keine Verbindung. Bist du online?';return}if(manual){t.textContent='Offline, zeige letzten Stand';return}}
   busy=false;
   const pw=LS.get('tr_pw');
   if(!pw||!(await unlock(pw,true))){$('#lock').hidden=false;if(pw)$('#gateErr').textContent='Das gespeicherte Passwort passt nicht mehr.';return}
   syncLabel();
 }
-$('#gateForm').addEventListener('submit',async e=>{e.preventDefault();const pw=$('#gatePw').value.trim();if(!pw)return;$('#gateErr').textContent='Entschlüssele …';if(!boxText)await load(false);const ok=await unlock(pw,false);if(ok){$('#gatePw').value='';$('#gateErr').textContent=''}});
+$('#gateForm').addEventListener('submit',async e=>{e.preventDefault();const pw=$('#gatePw').value.trim();if(!pw)return;$('#gateErr').textContent='Entschlüssele …';if(!files.data)await load(false);const ok=await unlock(pw,false);if(ok){$('#gatePw').value='';$('#gateErr').textContent=''}});
 $('#syncBtn').addEventListener('click',()=>load(true));
 function openSettings(note){$('#setNote').textContent=note||'';$('#apiKey').value='';$('#apiKey').placeholder=LS.get('tr_key')?'Schlüssel gespeichert (zum Ändern neu eingeben)':'sk-ant-…';
   const st=S.status||{};$('#setInfo').textContent=(st.updatedAt?'Letztes Update: '+new Date(st.updatedAt).toLocaleString('de-DE',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'})+' Uhr. ':'')+'Automatische Updates: '+((S.config&&S.config.schedule)||'täglich 6:43, ca. 19:00 und 20:43 Uhr')+'. Dein Computer muss dafür an sein.';
@@ -573,10 +590,10 @@ $('#closeSet').addEventListener('click',()=>{$('#sheet').hidden=true});
 $('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')$('#sheet').hidden=true});
 $('#saveKey').addEventListener('click',()=>{const v=$('#apiKey').value.trim();if(!v){$('#setNote').textContent='Bitte zuerst den Schlüssel einfügen.';return}LS.set('tr_key',v);$('#apiKey').value='';$('#setNote').textContent='Gespeichert.';$('#apiKey').placeholder='Schlüssel gespeichert (zum Ändern neu eingeben)';renderAll()});
 $('#delKey').addEventListener('click',()=>{LS.del('tr_key');$('#setNote').textContent='Schlüssel gelöscht.';$('#apiKey').placeholder='sk-ant-…';renderAll()});
-$('#logout').addEventListener('click',()=>{LS.del('tr_pw');$('#sheet').hidden=true;$('#lock').hidden=false;$('#gateErr').textContent=''});
+$('#logout').addEventListener('click',()=>{LS.del('tr_pw');PK=null;$('#sheet').hidden=true;$('#lock').hidden=false;$('#gateErr').textContent=''});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Date.now()-lastFetch>5*60*1000)load(false)});
 route();
-if(boxText&&LS.get('tr_pw'))unlock(LS.get('tr_pw'),true);
+if(files.data&&LS.get('tr_pw'))unlock(LS.get('tr_pw'),true);
 load(false);
 }
 </script>
