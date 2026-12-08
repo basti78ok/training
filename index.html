@@ -74,10 +74,20 @@ button{cursor:pointer}
 .items b{display:block;font-size:17px}
 .items span{font-size:15px;color:var(--fmute)}
 .why{margin:16px 0 0;font-size:15px;border-top:1px solid color-mix(in srgb,var(--fink) 18%,transparent);padding-top:12px}
-.fb{margin-top:10px}
-.fbtoggle{width:100%;display:flex;justify-content:flex-start;gap:10px;font-weight:600;text-align:left}
-.fb textarea{margin-top:10px;min-height:90px}
-#fbList div{background:var(--card);border-radius:12px;padding:10px 12px;margin-top:8px;font-size:14px}
+.ask{margin-top:16px;padding-top:14px;border-top:1px solid color-mix(in srgb,var(--fink) 18%,transparent)}
+.thread{display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
+.thread:empty{display:none}
+.msg{max-width:92%;border-radius:14px;padding:9px 12px;font-size:15px;line-height:1.45;overflow-wrap:anywhere}
+.msg.me{align-self:flex-end;background:color-mix(in srgb,var(--fink) 12%,var(--field))}
+.msg.cl{align-self:flex-start;background:color-mix(in srgb,var(--bg) 72%,var(--field))}
+.msg .who{display:block;font-size:12px;font-weight:600;color:var(--fmute);margin-bottom:2px}
+.msg .st{display:block;font-size:12px;color:var(--fmute);margin-top:4px}
+.askrow{display:flex;gap:8px;align-items:flex-end}
+#fbText{flex:1;min-height:46px;max-height:160px;margin:0;resize:none;border-radius:14px;padding:11px 14px;font-size:16px;line-height:1.4;color:var(--fink);background:color-mix(in srgb,var(--fink) 8%,var(--field));border:1.5px solid color-mix(in srgb,var(--fink) 30%,transparent)}
+#fbText::placeholder{color:var(--fmute);opacity:1}
+#fbText:focus-visible{outline:2px solid var(--fink);outline-offset:1px}
+.sendbtn{flex:none;width:46px;height:46px;border-radius:50%;border:0;display:grid;place-items:center;background:var(--fink);color:var(--field)}
+.sendbtn:disabled{opacity:.45;cursor:default}
 .next{margin-top:14px;padding-top:12px;border-top:1px solid color-mix(in srgb,var(--fink) 18%,transparent);display:flex;flex-direction:column;gap:2px}
 .next b{font-size:17px}
 .zb{display:flex;height:10px;border-radius:5px;overflow:hidden;margin:10px 0 4px;gap:2px;background:var(--line)}
@@ -110,15 +120,16 @@ button{cursor:pointer}
 .act p{margin:8px 0 0}
 </style>
 <main id="v-heute" class="view">
-  <section class="hero" id="hero"><div class="date">Heute</div><h2>Lade …</h2></section>
-  <div class="fb">
-    <button class="btn fbtoggle" id="fbOpen" aria-expanded="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>Stimmt etwas nicht? Kurz Bescheid geben</button>
-    <div id="fbForm" hidden>
-      <textarea id="fbText" aria-label="Rückmeldung an Claude" placeholder="Zum Beispiel: Das waren keine Intervalle. Oder: Kraft B habe ich gemacht, nur nicht aufgezeichnet."></textarea>
-      <div class="wrow"><button class="btn pri" id="fbSend">An Claude senden</button><button class="btn" id="fbCancel">Abbrechen</button></div>
+  <section class="hero">
+    <div id="hero"><div class="date">Heute</div><h2>Lade …</h2></div>
+    <div class="ask">
+      <div class="thread" id="fbList" aria-live="polite"></div>
+      <form class="askrow" id="askForm">
+        <textarea id="fbText" rows="1" maxlength="1000" aria-label="Nachricht an Claude" placeholder="Schreib Claude: Fehler, Änderung oder Frage"></textarea>
+        <button class="sendbtn" id="fbSend" type="submit" aria-label="An Claude senden"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+      </form>
     </div>
-    <div id="fbList"></div>
-  </div>
+  </section>
   <div class="tiles" id="tiles"></div>
   <h2>Freigabe für harte Einheiten</h2>
   <div class="note" id="gate"></div>
@@ -336,7 +347,7 @@ function readiness(day){
   if(day.rhr>=63)return{level:'gelb',label:'Nur locker',why:`Ruhepuls ${day.rhr}: bei 63 bis 64 wird die harte Einheit zum lockeren Lauf.`+hrvNote};
   return{level:'gruen',label:'Wie geplant',why:`Ruhepuls ${day.rhr}: bis 62 läuft der Plan wie vorgesehen.`+hrvNote};
 }
-const DONE={wie_geplant:['gruen','Wie geplant'],anders:['grau','Anders als geplant'],mehr:['gelb','Mehr als geplant'],weniger:['gelb','Weniger als geplant'],ausgefallen:['grau','Ausgefallen']};
+const DONE={wie_geplant:['gruen','Wie geplant'],anders:['grau','Anders als geplant'],mehr:['gelb','Mehr als geplant'],weniger:['gelb','Weniger als geplant'],teilweise:['gelb','Teilweise erledigt'],ausgefallen:['grau','Ausgefallen']};
 const LV={gruen:['✓','Grün'],gelb:['!','Gelb'],rot:['✕','Rot'],grau:['·','Offen']};
 const chip=(lv,label)=>`<span class="chip lvl-${esc(lv)}"><span aria-hidden="true">${LV[lv]?LV[lv][0]:'·'}</span>${esc(label)}</span>`;
 const kcls=k=>['run','bike','strength'].includes(k)?'k-'+k:'';
@@ -350,18 +361,17 @@ function renderHeute(){
   const rd=readiness(day);
   let lv=reco&&reco.level||rd.level,lab=reco&&reco.label||rd.label,items,why,src;
   if(acc){items=(acc.result.vorschlag.einheiten||[]);why='Dein Wunsch, von Claude geprüft: '+(acc.result.kurz||'');src='Wunsch übernommen';}
-  else if(reco){items=reco.items||[];why=reco.reason||'';src='Empfehlung von Claude'+(reco.at?' · '+new Date(reco.at).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr':'');}
+  else if(reco){items=reco.items||[];why=reco.reason||'';src=(reco.src==='feedback'?'Nach deiner Nachricht angepasst':'Empfehlung von Claude')+(reco.at?' · '+new Date(reco.at).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr':'');}
   else{const p=planned(TODAY);items=adapt(p,TODAY);if(rd.level==='rot')items=[];else if(rd.level==='gelb')items=items.map(s=>s.hard?{...s,t:'Lauf locker 30 min',d:'Statt '+s.t+'. Puls 135 bis 150.',hard:false}:s);why=rd.why;src=p?'Aus deinem Plan, nach den Regeln angepasst':'Kein Plan für heute hinterlegt';}
   const title=items.length?items.map(s=>s.t.replace(/ · .*/,'')).join(' + '):'Ruhetag';
   const todayActs=S.acts.filter(a=>a.date===TODAY&&['run','bike','strength'].includes(a.k));
   const done=day&&day.done,tmr=m[addDays(TODAY,1)],prev=tmr&&tmr.reco;
   if(done||todayActs.length){
-    const st=DONE[done&&done.status];const plan=adapt(planned(TODAY)||[],TODAY);
+    const st=DONE[done&&done.status];
     const dt=done&&done.title||('Erledigt: '+todayActs.map(a=>a.short||a.name).join(' + '));
     $('#hero').innerHTML=`<div class="date">${esc(dLong(TODAY))} · Erledigt</div><h2>${esc(dt)}</h2>${st?chip(st[0],st[1]):''}
       <ul class="items">${todayActs.map(a=>`<li><span class="dot ${kcls(a.k)}"></span><div><b>${esc(a.name)}</b><span>${esc(actStats(a).slice(0,4).map(([l,v])=>l+' '+v).join(' · '))}</span></div></li>`).join('')}</ul>
       <p class="why">${esc(done&&done.text||'Die Auswertung kommt mit dem nächsten Update. Du kannst es oben mit dem Knopf sofort starten.')}</p>
-      ${plan.length?`<p class="sm" style="margin:10px 0 0;color:var(--fmute)">Geplant war: ${esc(plan.map(s=>s.t).join(' + '))}</p>`:''}
       ${prev?`<div class="next"><span class="sm">Morgen${prev.preview?' (Vorschau)':''}</span><b>${esc(prev.title||'')}</b></div>`:''}`;
   } else {
     $('#hero').innerHTML=`<div class="date">${esc(dLong(TODAY))} · ${esc(src)}</div><h2>${esc(title)}</h2>${chip(lv,lab)}${sessList(items)}${why?`<p class="why">${esc(why)}</p>`:''}`;
@@ -385,7 +395,9 @@ function renderHeute(){
     $('#gate').innerHTML=`${pip(g.okY,g.yest,'Gestern')}${pip(g.okT,g.today,'Heute')}<p class="sm mute" style="margin:10px 0 0">Nötig: zwei Morgen in Folge HRV ≥ 30 und Ruhepuls ≤ 60. Bis dahin wird jede harte Einheit zu einem lockeren Lauf.</p>`;}
   /* Woche */
   const mon=addDays(TODAY,-wdi(TODAY));
-  $('#week').innerHTML=WD.map((w,i)=>{const ds=addDays(mon,i);const p=adapt(planned(ds)||[],ds);const acts=S.acts.filter(a=>a.date===ds);
+  const KS={run:'Lauf',bike:'Rad',strength:'Kraft'};
+  $('#week').innerHTML=WD.map((w,i)=>{const ds=addDays(mon,i);const rr=ds>=TODAY&&m[ds]&&m[ds].reco;
+    const p=rr&&rr.src==='feedback'?(rr.items||[]).filter(x=>x.k!=='rest').map(x=>({...x,short:(KS[x.k]||x.t)+(x.min&&KS[x.k]?' '+x.min:'')})):adapt(planned(ds)||[],ds);const acts=S.acts.filter(a=>a.date===ds);
     const s=p.map(x=>{const done=acts.some(a=>a.k===x.k);const past=ds<TODAY;return`<span class="s ${kcls(x.k)}">${esc(x.short||x.t)}${done?' <span class="done" aria-label="erledigt">✓</span>':past&&x.k!=='rest'?' <span class="miss" aria-label="nicht aufgezeichnet">–</span>':''}</span>`}).join('');
     const extra=acts.filter(a=>!p.some(x=>x.k===a.k)).map(a=>`<span class="s ${kcls(a.k)}">${esc(a.short||a.name)} <span class="done">✓</span></span>`).join('');
     return`<div class="wd ${ds===TODAY?'today':''}"><div class="n">${w} ${esc(dShort(ds))}</div>${s||extra?s+extra:'<span class="mute">frei</span>'}</div>`}).join('');
@@ -606,8 +618,10 @@ async function unlock(pw,quiet){
   catch(e){console.error(e);if(!quiet)$('#gateErr').textContent='Die Daten ließen sich nicht öffnen.';return false}
 }
 async function getText(name){const r=await fetch(name+'?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error(name+' '+r.status);return r.text()}
+const APPV='2026-12-08-2';
+async function checkVersion(){try{const v=(await getText('version.txt')).trim();if(v&&v!==APPV&&sessionStorage.getItem('tr_v')!==v){sessionStorage.setItem('tr_v',v);location.replace(location.pathname+'?v='+encodeURIComponent(v)+location.hash);return true}}catch(e){}return false}
 async function load(manual){
-  if(busy)return;busy=true;const t=$('#syncTxt');if(manual)t.textContent='Lade …';
+  if(busy)return;checkVersion();busy=true;const t=$('#syncTxt');if(manual)t.textContent='Lade …';
   try{
     const [k,d,u]=await Promise.all([files.key?Promise.resolve(files.key):getText('key.enc.json'),getText('data.enc.json'),getText('updates.ndjson').catch(()=> '')]);
     JSON.parse(k);JSON.parse(d);files.key=k;files.data=d;files.upd=u;LS.set('tr_keybox',k);LS.set('tr_data',d);LS.set('tr_upd',u);lastFetch=Date.now();
@@ -638,7 +652,7 @@ async function startUpdate(fb){
 async function lastRun(){
   try{const r=await fetch(GH+'/workflows/update.yml/runs?event=workflow_dispatch&per_page=1',{headers:ghHead(),cache:'no-store'});if(!r.ok)return null;
     const run=((await r.json()).workflow_runs||[])[0];return run&&new Date(run.created_at).getTime()>pend.since-90000?run:null}catch(e){return null}}
-function finish(msg,isErr){pend=null;$('#syncBtn').disabled=false;if(isErr){$('#syncTxt').textContent='Update fehlgeschlagen';note(msg)}else{note('');syncLabel()}}
+function finish(msg,isErr){const ids=pend&&pend.msgs||[];pend=null;$('#syncBtn').disabled=false;if(isErr){$('#syncTxt').textContent='Update fehlgeschlagen';note(msg);if(ids.length){const L=msgs();L.forEach(x=>{if(ids.includes(x.at)&&x.state==='sent')x.state='queued'});saveMsgs(L)}}else{note('');syncLabel()}renderFb();if(!isErr)setTimeout(flushQueue,300)}
 async function poll(){
   if(!pend)return;
   const age=Date.now()-pend.since;
@@ -649,7 +663,7 @@ async function poll(){
   $('#syncTxt').textContent=(pend.done?'Lade neue Daten … ':'Update läuft … ')+Math.floor(age/60000)+' Min';
   setTimeout(poll,15000);
 }
-$('#syncBtn').addEventListener('click',()=>startUpdate());
+$('#syncBtn').addEventListener('click',async()=>{if(!(await flushQueue()))startUpdate()});
 /* Rückmeldung: verschlüsselt (öffentlicher Schlüssel) als Eingabe an das Update */
 async function sealPub(obj){
   let jwk=LS.get('tr_pub');if(!jwk){jwk=await getText('pub.json');LS.set('tr_pub',jwk)}
@@ -659,23 +673,70 @@ async function sealPub(obj){
   const enc=u=>btoa(String.fromCharCode(...new Uint8Array(u)));
   const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},aes,new TextEncoder().encode(JSON.stringify(obj)));
   return{v:2,k:enc(await crypto.subtle.encrypt(RSA,pub,raw)),iv:enc(iv),ct:enc(ct)}}
-function fbPending(){try{return JSON.parse(LS.get('tr_fbpend')||'[]')}catch(e){return[]}}
+/* ---------- Nachrichten an Claude (Textfeld in der Tageskarte) ---------- */
+function msgs(){try{return JSON.parse(LS.get('tr_msgs')||'[]')}catch(e){return[]}}
+function saveMsgs(L){LS.set('tr_msgs',JSON.stringify(L.slice(-30)))}
+const hm=t=>{try{return new Date(t).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})}catch(e){return''}};
 function renderFb(){
-  const done=(S.feedback||[]).filter(f=>f.date===TODAY);
-  const pendL=fbPending().filter(p=>p.date===TODAY&&!done.some(f=>f.text===p.text));
-  const fmt=t=>{try{return new Date(t).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})}catch(e){return''}};
-  $('#fbList').innerHTML=[...done.map(f=>`<div><b>Dein Hinweis${f.at?' ('+esc(fmt(f.at))+' Uhr)':''}:</b> ${esc(f.text)}<br><span class="mute sm">Von Claude berücksichtigt</span></div>`),...pendL.map(p=>`<div><b>Dein Hinweis:</b> ${esc(p.text)}<br><span class="mute sm">Wird gerade eingearbeitet …</span></div>`)].join('');
+  const srv=(S.feedback||[]).filter(f=>f.date===TODAY);
+  const ats=new Set((S.feedback||[]).map(f=>f.at));
+  let L=msgs();const keep=L.filter(x=>!ats.has(x.at)&&x.date>=addDays(TODAY,-2));if(keep.length!==L.length){L=keep;saveMsgs(L)}
+  const loc=L.filter(x=>x.date===TODAY);
+  const me=(t,at)=>`<div class="msg me"><span class="who">Du${at?' · '+esc(hm(at)):''}</span>${esc(t)}</div>`;
+  const cl=(t,st)=>`<div class="msg cl"><span class="who">Claude</span>${t?esc(t):''}${st?`<span class="st">${esc(st)}</span>`:''}</div>`;
+  const rows=[];
+  for(const f of srv){rows.push({at:f.at,h:me(f.text,f.at)+cl(f.reply||f.sofort||'',f.reply?'':'Antwort folgt mit dem nächsten Update.')})}
+  for(const x of loc){
+    const st=x.state==='asking'?'Denkt nach …':x.state==='queued'?(pend?'Wird nach dem laufenden Update eingearbeitet …':'Wartet auf das Update …'):x.state==='sent'?'Passt die Karte an, dauert 1 bis 2 Minuten …':x.state==='local'?'Für Änderungen an der Karte fehlt der GitHub-Schlüssel in den Einstellungen.':'';
+    rows.push({at:x.at,h:me(x.text,x.at)+(x.sofort||st?cl(x.sofort||'',st):'')})}
+  rows.sort((p,q)=>p.at<q.at?-1:1);
+  $('#fbList').innerHTML=rows.slice(-3).map(r=>r.h).join('');
 }
-$('#fbOpen').addEventListener('click',()=>{const f=$('#fbForm');f.hidden=!f.hidden;$('#fbOpen').setAttribute('aria-expanded',String(!f.hidden));if(!f.hidden)$('#fbText').focus()});
-$('#fbCancel').addEventListener('click',()=>{$('#fbForm').hidden=true;$('#fbOpen').setAttribute('aria-expanded','false')});
-$('#fbSend').addEventListener('click',async()=>{
-  const text=$('#fbText').value.trim();if(!text){$('#fbText').focus();return}
-  const b=$('#fbSend');b.disabled=true;
-  try{const box=await sealPub({date:TODAY,text,at:new Date().toISOString()});
+async function askQuick(text){
+  const apiKey=LS.get('tr_key');if(!apiKey)return null;
+  const m=byDate(),d=m[TODAY]||{},t=m[addDays(TODAY,1)]||{};
+  const rc=r=>r?{titel:r.title,einheiten:(r.items||[]).map(s=>s.t+(s.min?' ('+s.min+' min)':'')),begruendung:r.reason}:null;
+  const ctx={...ctxFor(TODAY),
+    heuteGeplant:adapt(planned(TODAY)||[],TODAY).map(s=>s.t+(s.min?' ('+s.min+' min)':'')),
+    heuteKarte:d.done?{bilanz:d.done}:{empfehlung:rc(d.reco)},
+    heuteEinheiten:S.acts.filter(a=>a.date===TODAY).map(a=>({name:a.name,art:a.k,min:Math.round(a.min||0),km:a.km,puls:a.hr,pulsMax:a.hrMax,profil:a.profile,auswertung:a.analysis})),
+    morgenEmpfehlung:rc(t.reco),
+    gespraechHeute:(S.feedback||[]).filter(f=>f.date===TODAY).map(f=>({du:f.text,claude:f.reply||f.sofort||null}))};
+  const prompt=`Du bist der Lauf- und Radtrainer eines 22-jährigen Hobbysportlers. Er schreibt dir aus seiner Trainings-App direkt unter der Tageskarte. Das kann eine Frage sein, ein Hinweis, eine Korrektur (zum Beispiel falsche Auswertung, Einheit nicht gemacht oder nicht aufgezeichnet) oder ein Änderungswunsch für heute oder die nächsten Tage.
+Antworte in 1 bis 4 Sätzen, per du, auf Deutsch, konkret und mit Zahlen aus dem Kontext. Die Intensität einer Einheit beurteilst du nur nach den Daten (profil: Zeit in Puls- und Wattzonen, vi, Bestwerte), nicht nach ihrem Namen. Regeln aus dem Kontext gelten (Freigabe harter Einheiten, Ruhepuls-Regel, höchstens eine harte Einheit pro Woche). Bei Krankheitszeichen Pause, keine Diagnosen.
+Muss die Tageskarte oder der Plan angepasst werden, sag in einem Satz, was sich ändert. Die Änderung selbst übernimmt gleich das Update.
+Antworte NUR mit JSON: {"antwort":"...","aendertKarte":true oder false}
+
+KONTEXT:
+${JSON.stringify(ctx)}
+
+NACHRICHT: ${text}`;
+  const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':apiKey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:MODEL,max_tokens:800,messages:[{role:'user',content:prompt}]})});
+  if(!res.ok)return null;
+  const j=await res.json();const txt=(j.content||[]).filter(c=>c.type==='text').map(c=>c.text).join('');
+  try{const r=JSON.parse(txt.slice(txt.indexOf('{'),txt.lastIndexOf('}')+1));return r&&r.antwort?String(r.antwort):null}catch(e){return null}
+}
+async function flushQueue(){
+  if(pend||!LS.get('tr_gh'))return false;
+  const L=msgs();const q=L.filter(x=>x.state==='queued').slice(-5);if(!q.length)return false;
+  try{const box=await sealPub({msgs:q.map(({date,text,at,sofort})=>({date,text,at,sofort:sofort||null}))});
     const ok=await startUpdate(btoa(JSON.stringify(box)));
-    if(ok){const p=fbPending();p.push({date:TODAY,text,at:new Date().toISOString()});LS.set('tr_fbpend',JSON.stringify(p.slice(-20)));$('#fbText').value='';$('#fbForm').hidden=true;renderFb()}}
-  catch(e){note('Die Rückmeldung konnte nicht verschickt werden ('+(e&&e.message||'Fehler')+').')}
-  finally{b.disabled=false}});
+    if(ok){const ids=q.map(x=>x.at);const L2=msgs();L2.forEach(x=>{if(ids.includes(x.at))x.state='sent'});saveMsgs(L2);pend.msgs=ids}}
+  catch(e){note('Die Nachricht konnte nicht verschickt werden ('+(e&&e.message||'Fehler')+').')}
+  renderFb();return true}
+async function sendMsg(){
+  const ta=$('#fbText'),text=ta.value.trim();if(!text){ta.focus();return}
+  const b=$('#fbSend');b.disabled=true;
+  const at=new Date().toISOString();const L=msgs();L.push({date:TODAY,text,at,state:'asking'});saveMsgs(L);
+  ta.value='';ta.style.height='';renderFb();
+  let sofort=null;try{sofort=await askQuick(text)}catch(e){sofort=null}
+  const L2=msgs();const x=L2.find(y=>y.at===at);if(x){x.sofort=sofort;x.state=LS.get('tr_gh')?'queued':'local'}saveMsgs(L2);
+  b.disabled=false;renderFb();
+  if(LS.get('tr_gh'))await flushQueue();
+}
+$('#askForm').addEventListener('submit',e=>{e.preventDefault();sendMsg()});
+$('#fbText').addEventListener('input',e=>{const t=e.target;t.style.height='auto';t.style.height=Math.min(t.scrollHeight+2,160)+'px'});
+$('#fbText').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey)){e.preventDefault();sendMsg()}});
 function openSettings(note){$('#setNote').textContent=note||'';$('#ghKey').value='';$('#ghKey').placeholder=LS.get('tr_gh')?'GitHub-Schlüssel gespeichert':'github_pat_…';$('#apiKey').value='';$('#apiKey').placeholder=LS.get('tr_key')?'Schlüssel gespeichert (zum Ändern neu eingeben)':'sk-ant-…';
   const st=S.status||{};$('#setInfo').textContent=(st.updatedAt?'Letztes Update: '+new Date(st.updatedAt).toLocaleString('de-DE',{day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'})+' Uhr. ':'')+'Automatische Updates: täglich gegen 6:45, 19:05 und 20:45 Uhr, auch wenn dein Computer aus ist.';
   $('#sheet').hidden=false}
