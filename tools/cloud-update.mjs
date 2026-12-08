@@ -113,6 +113,28 @@ function mapActivity(x) {
   if (k === 'bike' && x.avgPower) o.watts = Math.round(x.avgPower);
   if (x.aerobicTrainingEffect) o.te = Math.round(x.aerobicTrainingEffect * 10) / 10;
   if (x.activityTrainingLoad) o.load = Math.round(x.activityTrainingLoad);
+  // Intensitätsprofil aus den Zonen- und Leistungsdaten (nicht aus dem Namen)
+  const zones = (pre, n) => { const v = Array.from({ length: n }, (_, i) => x[`${pre}${i + 1}`] || 0); const s = v.reduce((a, b) => a + b, 0); return s > 0 ? v.map(t => Math.round(t / s * 100)) : null; };
+  const prof = {};
+  const hz = zones('hrTimeInZone_', 5); if (hz) prof.hrZones = hz;
+  if (k === 'bike') {
+    const pz = zones('powerTimeInZone_', 7); if (pz) prof.powerZones = pz;
+    if (x.normPower) prof.np = Math.round(x.normPower);
+    if (x.normPower && x.avgPower) prof.vi = Math.round(x.normPower / x.avgPower * 100) / 100;
+    for (const s of ['60', '300', '1200']) if (x['maxAvgPower_' + s]) prof['best' + s + 's'] = Math.round(x['maxAvgPower_' + s]);
+    if (x.maxPower) prof.maxPower = Math.round(x.maxPower);
+    if (x.averageBikingCadenceInRevPerMinute) prof.cadence = Math.round(x.averageBikingCadenceInRevPerMinute);
+  }
+  if (k === 'run' && x.averageRunningCadenceInStepsPerMinute) prof.cadence = Math.round(x.averageRunningCadenceInStepsPerMinute);
+  if (x.anaerobicTrainingEffect != null) prof.anaerobicTE = Math.round(x.anaerobicTrainingEffect * 10) / 10;
+  if (x.lapCount) prof.laps = x.lapCount;
+  if (x.trainingEffectLabel) prof.teLabel = x.trainingEffectLabel;
+  if (Array.isArray(x.splitSummaries) && x.splitSummaries.length) prof.splits = x.splitSummaries.slice(0, 12).map(s => ({ typ: s.splitType, n: s.noOfSplits, min: s.duration ? Math.round(s.duration / 6) / 10 : undefined, hr: s.averageHR ? Math.round(s.averageHR) : undefined, w: s.averagePower ? Math.round(s.averagePower) : undefined }));
+  if (hz || prof.powerZones) {
+    const hrHi = hz ? hz[3] + hz[4] : 0, pHi = prof.powerZones ? prof.powerZones.slice(3).reduce((a, b) => a + b, 0) : 0;
+    prof.charakter = (prof.vi >= 1.1 || pHi >= 15 || hrHi >= 15 || prof.anaerobicTE >= 1.5) ? 'Intervalle oder viele Wechsel' : ((prof.vi == null || prof.vi < 1.06) && pHi < 10 && hrHi < 5) ? 'gleichmäßig' : 'gemischt';
+  }
+  if (Object.keys(prof).length) o.profile = prof;
   const short = { run: 'Lauf', bike: 'Rad', strength: 'Kraft', hike: 'Wandern' }[k];
   if (short) o.short = short + ((k === 'run' || k === 'bike') && km > 1 ? ` ${Math.round(km)} km` : '');
   return o;
@@ -123,8 +145,15 @@ async function askClaude(key, ctx) {
   const prompt = `Du bist der Lauf- und Radtrainer eines 22-jährigen Hobbysportlers. Werte die neuen Einheiten aus und gib die Empfehlung für den Zieltag.
 Regeln: Grundlage ist der Plan des Zieltags. Danach gelten die Regeln im Kontext (Freigabe harter Einheiten, Ruhepuls-Regel). Zusätzlich vorsichtig, wenn die Nacht klar schlecht war (Schlafscore < 60, HRV deutlich unter hrvLow, Body-Battery-Höchstwert < 35). Höchstens eine harte Einheit pro Woche. Ausgefallene Einheiten werden nicht nachgeholt. Keine Diagnosen; bei Krankheitszeichen Pause.
 Analyse je Einheit 3 bis 5 Sätze: was geplant war, was gemacht wurde, ob der Puls im Zielbereich lag (Lauf Zone 2 = 135–150, Rad etwa 125–145, Schwelle 5:35–5:45/km), Vergleich mit ähnlichen früheren Einheiten, ein konkreter Hinweis.
+Gehe logisch und datengestützt vor:
+- Die Intensität beurteilst du nur anhand von "profile": Zeit in Pulszonen und Wattzonen in Prozent, vi (Normalized Power geteilt durch Durchschnittsleistung), Bestwerte über 1, 5 und 20 Minuten, anaerober Trainingseffekt, Runden und Intervall-Abschnitte (splits). "charakter" ist eine Vorab-Einschätzung aus diesen Zahlen.
+- Der Name einer Einheit ist kein Beleg für ihren Inhalt. Zwift-Namen sind oft nur Strecken- oder Workout-Namen. Sprich nur von Intervallen, wenn die Daten sie zeigen (zum Beispiel vi ab 1,10, deutlich Zeit in Zone 4 und höher, 5-Minuten-Bestwert klar über dem Schnitt). Widersprechen sich Name und Daten, sag kurz, dass die Daten eine gleichmäßige Fahrt zeigen.
+- Vergleiche mit dem Plan des Tages: was gemacht wurde, was fehlt, was zusätzlich war. Krafttraining ohne Aufzeichnung gilt als "nicht aufgezeichnet", nicht als ausgefallen.
+- Rückmeldungen des Sportlers (feedbackNeu, feedbackFrueher) haben Vorrang vor deiner Deutung der Daten. Bezieht sich neues Feedback auf eine Einheit oder den Tag, korrigiere Analyse, Tagesbilanz und Empfehlung entsprechend und erwähne die Korrektur kurz.
 Schreibe Deutsch, per du, direkt, mit Zahlen, ohne Floskeln. Antworte NUR mit JSON:
-{"analysen":[{"id":"<id>","text":"..."}],"empfehlung":{"level":"gruen"|"gelb"|"rot","label":"2–4 Wörter","title":"kurz","items":[{"k":"run"|"bike"|"strength"|"rest","min":Zahl,"t":"Titel","d":"Ablauf und Pulsbereich"}],"reason":"2–4 Sätze mit den Zahlen"},"zusammenfassung":"2–3 Sätze zum Stand: Erholung, Trend HRV/Ruhepuls, nächster Kontrollpunkt","vdot":null oder {"wert":Zahl,"quelle":"Wettkampf/Test, Datum, Zeit"}}
+{"tagesbilanz":null,"analysen":[{"id":"<id>","text":"..."}],"empfehlung":{"level":"gruen"|"gelb"|"rot","label":"2–4 Wörter","title":"kurz","items":[{"k":"run"|"bike"|"strength"|"rest","min":Zahl,"t":"Titel","d":"Ablauf und Pulsbereich"}],"reason":"2–4 Sätze mit den Zahlen"},"zusammenfassung":"2–3 Sätze zum Stand: Erholung, Trend HRV/Ruhepuls, nächster Kontrollpunkt","vdot":null oder {"wert":Zahl,"quelle":"Wettkampf/Test, Datum, Zeit"}}
+"tagesbilanz" (nur wenn im Kontext "bilanzTag" gesetzt ist, sonst null): {"datum":"<bilanzTag>","status":"wie_geplant"|"anders"|"mehr"|"weniger"|"ausgefallen","title":"kurz, zum Beispiel Erledigt: Rad 81 min locker","text":"2 bis 3 Sätze: gemacht gegenüber geplant, Einordnung nach den Daten, was das für morgen heißt"}.
+"analysen" enthält einen Eintrag für jede Einheit in "einheitenZurAuswertung".
 vdot nur setzen, wenn eine neue Einheit ein Wettkampf oder der 5-km-Test war.
 
 KONTEXT:
@@ -153,6 +182,15 @@ const data = await open(JSON.parse(readFileSync(P('data.enc.json'), 'utf8')), pk
 if (existsSync(P('updates.ndjson'))) for (const line of readFileSync(P('updates.ndjson'), 'utf8').split('\n')) if (line.trim()) merge(data, await open(JSON.parse(line), pk));
 log(`Stand geladen: ${data.days.length} Tage, ${data.activities.length} Einheiten`);
 
+// Neues Feedback aus der App (verschlüsselt als Workflow-Eingabe)
+let fbNew = null;
+const fbRaw = (process.env.FEEDBACK || '').trim();
+if (fbRaw) {
+  try { const box = JSON.parse(fbRaw.startsWith('{') ? fbRaw : Buffer.from(fbRaw, 'base64').toString('utf8')); const f = await open(box, pk); if (f?.text) fbNew = { date: String(f.date || H).slice(0, 10), text: String(f.text).slice(0, 1500), at: f.at || new Date().toISOString() }; }
+  catch (e) { log('Feedback nicht lesbar'); }
+}
+data.feedback ||= [];
+if (fbNew) { data.feedback.push(fbNew); data.feedback = data.feedback.slice(-40); log('Feedback erhalten'); }
 const delta = { days: [], activities: [], status: {} };
 let newActs = [];
 try {
@@ -171,7 +209,11 @@ try {
   const since = addDays(data.activities[0]?.date || addDays(H, -7), -1);
   const acts = asList(await garminGet(token, `/activitylist-service/activities/search/activities?start=0&limit=20&startDate=${since}&endDate=${H}`), 'activityList', 'activities');
   const known = new Set(data.activities.map(a => String(a.id)));
-  newActs = acts.map(mapActivity).filter(a => a.date && !known.has(a.id) && !(a.k === 'other' && !a.km));
+  const mapped = acts.map(mapActivity).filter(a => a.date && !(a.k === 'other' && !a.km));
+  newActs = mapped.filter(a => !known.has(a.id));
+  // Bekannte Einheiten mit Profil ergänzen (für die neue, datengestützte Auswertung)
+  const enrich = mapped.filter(a => known.has(a.id) && a.profile).map(a => ({ id: a.id, profile: a.profile }));
+  if (enrich.length) merge(data, { activities: enrich });
   log(`Garmin: ${delta.days.length} Tage, ${newActs.length} neue Einheiten`);
 } catch (e) { errors.push('Garmin: ' + e.message); log('Garmin-Fehler: ' + e.message); }
 
@@ -184,8 +226,18 @@ for (const a of newActs) {
   if (a.k === 'bike' && (a.km || 0) > (data.status.longestRideKm || 0) && !/zwift|virtual|rolle/i.test(a.name)) { delta.status.longestRideKm = a.km; delta.status.longestRideDate = a.date; }
 }
 
+// Welcher Tag bekommt eine Tagesbilanz, welche Einheiten werden (neu) ausgewertet?
+const sport = a => ['run', 'bike', 'strength'].includes(a.k);
+const doneOn = ds => data.activities.filter(a => a.date === ds && sport(a));
+let bilanzTag = null;
+if (fbNew) bilanzTag = fbNew.date;
+else if (doneOn(H).length) bilanzTag = H;
+else if (morning && doneOn(addDays(H, -1)).length && !data.days.find(d => d.date === addDays(H, -1))?.done) bilanzTag = addDays(H, -1);
+const toAnalyze = new Map(newActs.map(a => [a.id, a]));
+if (bilanzTag) for (const a of doneOn(bilanzTag)) if (fbNew || !a.analysis || !a.analyzedWithProfile) toAnalyze.set(a.id, data.activities.find(x => x.id === a.id) || a);
+
 // Claude-Auswertung
-let reco = null;
+let reco = null, bilanz = null;
 try {
   const ctx = {
     heute: H, modus: morning ? 'morgens' : 'abends', zielTag: target,
@@ -194,16 +246,20 @@ try {
     ziele: (data.plan?.goals || []).map(g => ({ name: g.name, datum: g.date, ziel: g.target })),
     status: { vdot: data.status.vdot, vdotQuelle: data.status.vdotSource, z2pace: data.status.z2pace, laengsteFahrtKm: data.status.longestRideKm },
     nachtwerte: data.days.filter(d => d.date <= H).slice(-14).map(({ reco: _r, ...d }) => d),
-    neueEinheiten: newActs.map(a => ({ ...a, geplantAnDemTag: (planned(data, a.date) || []).map(s => s.t) })),
-    fruehereEinheiten: data.activities.filter(a => !newActs.some(n => n.id === a.id)).slice(0, 12).map(({ analysis: _x, ...a }) => a),
+    einheitenZurAuswertung: [...toAnalyze.values()].map(({ analysis: _x, analyzedWithProfile: _y, ...a }) => ({ ...a, geplantAnDemTag: (planned(data, a.date) || []).map(s => s.t) })),
+    fruehereEinheiten: data.activities.filter(a => !toAnalyze.has(a.id)).slice(0, 12).map(({ analysis: _x, analyzedWithProfile: _y, ...a }) => a),
+    bilanzTag, planBilanzTag: bilanzTag ? (planned(data, bilanzTag) || []).map(s => s.t + (s.min ? ` (${s.min} min)` : '')) : null,
+    feedbackNeu: fbNew, feedbackFrueher: data.feedback.filter(f => f !== fbNew).slice(-8),
     nachtwerteVonHeuteFehlen: !today || today.rhr == null,
+    hinweisMorgen: morning ? null : 'Die Empfehlung ist für morgen. Berücksichtige, was heute tatsächlich trainiert wurde.',
   };
   const res = await askClaude(akey, ctx);
-  for (const x of res.analysen || []) { const a = newActs.find(n => n.id === String(x.id)); if (a && x.text) a.analysis = String(x.text); }
+  for (const x of res.analysen || []) { const a = toAnalyze.get(String(x.id)); if (a && x.text) { a.analysis = String(x.text); a.analyzedWithProfile = true; } }
+  if (bilanzTag && res.tagesbilanz?.title) bilanz = { status: String(res.tagesbilanz.status || 'anders'), title: String(res.tagesbilanz.title), text: String(res.tagesbilanz.text || ''), at: berlinIso(now) };
   if (res.empfehlung?.items) reco = res.empfehlung;
   if (res.zusammenfassung) delta.status.summary = String(res.zusammenfassung);
   if (res.vdot?.wert) { delta.status.vdot = Number(res.vdot.wert); delta.status.vdotSource = String(res.vdot.quelle || ''); }
-  log(`Claude: ${(res.analysen || []).length} Analysen, Empfehlung ${reco ? 'ja' : 'nein'}`);
+  log(`Claude: ${(res.analysen || []).length} Analysen, Empfehlung ${reco ? 'ja' : 'nein'}, Tagesbilanz ${bilanz ? 'ja' : 'nein'}`);
 } catch (e) { errors.push('Claude: ' + e.message); log('Claude-Fehler: ' + e.message); }
 
 if (!reco) reco = ruleReco(data, morning ? today : data.days.find(d => d.date === H), target);
@@ -211,7 +267,8 @@ reco = { ...reco, at: berlinIso(now), by: 'Claude' };
 if (!morning) { reco.preview = true; reco.reason = (reco.reason || '') + ' Vorschau, wird morgen früh mit den Nachtwerten bestätigt.'; }
 const recoDay = { date: target, reco };
 const keepToday = !morning && data.days.find(d => d.date === H)?.reco;
-merge(data, { days: [recoDay], activities: newActs, status: { ...delta.status, updatedAt: berlinIso(now), lastRun: label, lastError: errors.length ? errors.join(' | ') : null } });
+const bilanzDays = bilanz ? [{ date: bilanzTag, done: bilanz }] : [];
+merge(data, { days: [recoDay, ...bilanzDays], activities: [...newActs, ...[...toAnalyze.values()].filter(a => !newActs.includes(a)).map(a => ({ id: a.id, analysis: a.analysis, analyzedWithProfile: a.analyzedWithProfile }))], status: { ...delta.status, updatedAt: berlinIso(now), lastRun: label, lastError: errors.length ? errors.join(' | ') : null } });
 if (keepToday) merge(data, { days: [{ date: H, reco: keepToday }] });
 
 writeFileSync(P('data.enc.json'), JSON.stringify(await seal(data)));
