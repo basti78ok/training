@@ -586,6 +586,7 @@ async function load(manual){
 $('#gateForm').addEventListener('submit',async e=>{e.preventDefault();const pw=$('#gatePw').value.trim();if(!pw)return;$('#gateErr').textContent='Entschlüssele …';if(!files.data)await load(false);const ok=await unlock(pw,false);if(ok){$('#gatePw').value='';$('#gateErr').textContent=''}});
 const GH='https://api.github.com/repos/basti78ok/training/actions';
 function ghHead(){return{'Authorization':'Bearer '+LS.get('tr_gh'),'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'}}
+function note(m){const n=$('#sysNote');if(!m){n.innerHTML='';return}n.innerHTML='<div class="note" role="alert"></div>';n.firstChild.textContent=m}
 async function startUpdate(){
   const t=$('#syncTxt'),b=$('#syncBtn');
   if(pend){t.textContent='Update läuft schon …';return}
@@ -593,15 +594,17 @@ async function startUpdate(){
   b.disabled=true;t.textContent='Starte Update …';
   try{
     const r=await fetch(GH+'/workflows/fire.yml/dispatches',{method:'POST',headers:{...ghHead(),'Content-Type':'application/json'},body:JSON.stringify({ref:'main'})});
-    if(r.status!==204){b.disabled=false;t.textContent=r.status===401?'GitHub-Schlüssel ungültig':r.status===403||r.status===404?'GitHub-Schlüssel ohne Actions-Recht':'Start fehlgeschlagen ('+r.status+')';return}
-  }catch(e){b.disabled=false;t.textContent='Keine Verbindung';return}
+    if(r.status!==204&&r.status!==200){let m='';try{m=(await r.json()).message||''}catch(x){}b.disabled=false;t.textContent='Start fehlgeschlagen';
+      note('Update nicht gestartet (GitHub meldet '+r.status+(m?': '+m:'')+'). '+(r.status===401?'Der GitHub-Schlüssel ist ungültig oder abgelaufen.':r.status===403||r.status===404?'Der GitHub-Schlüssel hat keinen Zugriff: Er braucht das Repository „training“ und bei „Actions“ das Recht „Read and write“.':'Versuch es gleich nochmal.'));return}
+  }catch(e){b.disabled=false;t.textContent='Start fehlgeschlagen';note('Update nicht gestartet: keine Verbindung zu GitHub ('+(e&&e.message||'Netzwerkfehler')+').');return}
+  note('');
   pend={since:Date.now(),base:(S.status&&S.status.updatedAt)||'',checked:false};
   t.textContent='Update läuft, ca. 3–8 Min …';poll();
 }
 async function checkRun(){
   try{const r=await fetch(GH+'/runs?event=workflow_dispatch&per_page=1',{headers:ghHead(),cache:'no-store'});if(!r.ok)return;
     const run=((await r.json()).workflow_runs||[])[0];
-    if(run&&run.status==='completed'&&run.conclusion!=='success'&&new Date(run.created_at).getTime()>pend.since-60000){pend=null;$('#syncBtn').disabled=false;$('#syncTxt').textContent='Start fehlgeschlagen: Update-Token in GitHub prüfen'}
+    if(run&&run.status==='completed'&&run.conclusion!=='success'&&new Date(run.created_at).getTime()>pend.since-60000){pend=null;$('#syncBtn').disabled=false;$('#syncTxt').textContent='Start fehlgeschlagen';note('GitHub hat das Update angestoßen, aber Claude hat den Start abgelehnt. Prüf das Secret ROUTINE_TOKEN im Repository (Settings → Secrets and variables → Actions).')}
   }catch(e){}
 }
 async function poll(){
@@ -612,7 +615,7 @@ async function poll(){
   if(!pend)return;
   const now=(S.status&&S.status.updatedAt)||'';
   if(now&&now!==pend.base){pend=null;$('#syncBtn').disabled=false;syncLabel();return}
-  if(age>20*60000){pend=null;$('#syncBtn').disabled=false;$('#syncTxt').textContent='Kein neues Update angekommen. Ist dein Computer an?';return}
+  if(age>20*60000){pend=null;$('#syncBtn').disabled=false;$('#syncTxt').textContent='Kein neues Update';note('Seit 20 Minuten sind keine neuen Daten angekommen. Ist dein Computer an und die Claude-App offen?');return}
   $('#syncTxt').textContent='Update läuft … '+Math.floor(age/60000)+' Min';
   setTimeout(poll,30000);
 }
