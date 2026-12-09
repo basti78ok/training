@@ -74,6 +74,10 @@ button{cursor:pointer}
 .items b{display:block;font-size:17px}
 .items span{font-size:15px;color:var(--fmute)}
 .why{margin:16px 0 0;font-size:15px;border-top:1px solid color-mix(in srgb,var(--fink) 18%,transparent);padding-top:12px}
+.ncheck{margin:12px 0 0;font-size:15px;line-height:1.45}
+.ncheck .nd{display:block;font-size:13px;color:var(--fmute);margin-top:2px}
+.ndot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:1px}
+.ndot.machbar{background:var(--good)}.ndot.locker{background:var(--warn)}.ndot.pause,.ndot.erholung{background:var(--crit)}.ndot.offen{background:var(--fmute)}
 .ask{margin-top:16px;padding-top:14px;border-top:1px solid color-mix(in srgb,var(--fink) 18%,transparent)}
 .thread{display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
 .thread:empty{display:none}
@@ -125,7 +129,7 @@ button{cursor:pointer}
     <div class="ask">
       <div class="thread" id="fbList" aria-live="polite"></div>
       <form class="askrow" id="askForm">
-        <textarea id="fbText" rows="1" maxlength="1000" aria-label="Nachricht an Claude" placeholder="Schreib Claude: Fehler, Änderung oder Frage"></textarea>
+        <textarea id="fbText" rows="1" maxlength="1000" aria-label="Nachricht an Claude" placeholder="Schreib Claude …"></textarea>
         <button class="sendbtn" id="fbSend" type="submit" aria-label="An Claude senden"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
       </form>
     </div>
@@ -234,6 +238,35 @@ select{min-height:44px;border-radius:12px;border:1px solid var(--line);backgroun
   <h2>Frühere Wünsche</h2>
   <div class="hist" id="whist"></div>
 </main>
+
+<!-- GESUNDHEIT & ESSEN -->
+<main id="v-essen" class="view" hidden>
+  <h2>Gesundheit &amp; Essen</h2>
+  <p class="sm mute" style="margin:-4px 0 12px">Erzähl einfach, was du gegessen hast. Kein Kalorienzählen. Claude verbindet es mit deinem Training und deinen Nachtwerten.</p>
+  <div class="wbox">
+    <div class="seg" role="radiogroup" aria-label="Für welchen Tag"><button type="button" role="radio" data-fd="0" aria-checked="true">Heute</button><button type="button" role="radio" data-fd="-1" aria-checked="false">Gestern</button></div>
+    <textarea id="foodText" maxlength="2000" aria-label="Was hast du gegessen?" placeholder="Zum Beispiel: Morgens Haferflocken mit Banane, mittags 125 g Reis mit Hähnchen und Paprika, abends zwei Brote mit Käse und ein Apfel."></textarea>
+    <div class="wrow">
+      <button class="btn pri" id="foodSend" type="button">Speichern und auswerten</button>
+      <button class="btn" id="micBtn" type="button" hidden aria-pressed="false"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span id="micTxt">Diktieren</span></button>
+    </div>
+    <p class="sm mute" id="foodNote" style="margin:10px 0 0">Zum Diktieren geht auch das Mikrofon auf der Tastatur.</p>
+    <div class="flist" id="foodList"></div>
+  </div>
+  <div id="foodRep"></div>
+  <h2>Wochenblick</h2>
+  <div id="foodWeek"></div>
+  <h2>Was nachweislich hilft</h2>
+  <div class="rep" id="evid" style="margin-top:8px"></div>
+  <details class="fold" id="profFold"><summary>Deine Angaben</summary>
+    <p class="sm mute" style="margin:8px 0 0">Damit Claude Mengen pro kg einordnen kann und nichts doppelt empfiehlt.</p>
+    <label for="pWeight">Gewicht in kg (optional)</label><input class="fld" id="pWeight" type="number" inputmode="decimal" min="35" max="150" step="0.1">
+    <label for="pSupp">Nahrungsergänzung, die du regelmäßig nimmst</label><input class="fld" id="pSupp" type="text" maxlength="500">
+    <label for="pDiet">Ernährungsweise, Unverträglichkeiten, Abneigungen</label><input class="fld" id="pDiet" type="text" maxlength="500" placeholder="Zum Beispiel: kein Fisch, wenig Milch">
+    <div class="wrow"><button class="btn pri" id="pSave" type="button">Angaben speichern</button><span class="sm mute" id="pNote"></span></div>
+  </details>
+  <details class="fold"><summary>Quellen</summary><ol id="srcList"></ol></details>
+</main>
 </div>
 
 <style>
@@ -257,6 +290,33 @@ select{min-height:44px;border-radius:12px;border:1px solid var(--line);backgroun
 .tabs a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:50px;border-radius:12px;color:var(--mute);text-decoration:none;font-size:12px;font-weight:600}
 .tabs a svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .tabs a[aria-current=page]{color:var(--ink);background:var(--card)}
+/* Gesundheit & Essen */
+.tabs div{grid-template-columns:repeat(5,1fr)}
+.tabs a{font-size:11px}
+.seg{display:inline-flex;gap:4px;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:3px;margin-bottom:10px}
+.seg button{min-height:38px;padding:0 16px;border-radius:9px;border:0;background:none;font-weight:600;color:var(--mute)}
+.seg button[aria-checked=true]{background:var(--ink);color:var(--bg)}
+.flist{display:grid;gap:8px;margin-top:12px}
+.flist:empty{display:none}
+.fe{background:var(--bg);border-radius:12px;padding:10px 12px;font-size:15px}
+.fe .ft{display:block;font-size:12px;color:var(--mute);margin-bottom:2px}
+.rep{background:var(--card);border-radius:18px;padding:16px;margin-top:14px}
+.rep .rh{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}
+.rep .lead{font-size:17px;line-height:1.45;margin:10px 0 0}
+.rep h3{font-size:15px;margin:16px 0 6px}
+.rep p{margin:6px 0}
+.rep ul{margin:0;padding-left:18px;display:grid;gap:6px}
+.rep .foods{display:block;font-size:14px;color:var(--mute)}
+.evi{display:inline-block;font-size:12px;font-weight:600;border-radius:999px;padding:1px 8px;margin-left:6px;white-space:nowrap;vertical-align:1px;border:1px solid var(--line);color:var(--mute)}
+.evi.stark{border-color:var(--good);color:var(--good)}.evi.mittel{border-color:var(--warn);color:var(--warn)}
+.hinw{border-left:3px solid var(--warn);padding:6px 0 6px 12px;margin:12px 0 0}
+.fold{background:var(--card);border-radius:14px;padding:12px 14px;margin-top:10px}
+.fold summary{cursor:pointer;font-weight:600;min-height:28px;display:flex;align-items:center}
+.fold label{display:block;font-size:13px;color:var(--mute);margin:12px 0 6px}
+.fold .fld{background:var(--bg);color:var(--ink);border-color:var(--line)}
+.fold ol{padding-left:18px;margin:10px 0 0;display:grid;gap:6px;font-size:14px}
+#foodText{min-height:110px}
+#micBtn{display:inline-flex;align-items:center;gap:6px}
 </style>
 <div class="lock" id="lock" hidden><form class="box" id="gateForm" autocomplete="on">
   <img src="icon-180.png" alt="">
@@ -286,6 +346,7 @@ select{min-height:44px;border-radius:12px;border:1px solid var(--line);backgroun
   <a href="#ziele" data-v="ziele"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>Ziele</a>
   <a href="#verlauf" data-v="verlauf"><svg viewBox="0 0 24 24"><path d="M3 20h18M5 16l4-5 4 3 6-8"/></svg>Verlauf</a>
   <a href="#wunsch" data-v="wunsch"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>Wunsch</a>
+  <a href="#essen" data-v="essen"><svg viewBox="0 0 24 24"><path d="M12 7c-2-3-7-2.5-7 2.5 0 5 4 11 7 11s7-6 7-11C19 4.5 14 4 12 7z"/><path d="M12 7c0-2 1-3.5 3-4"/></svg>Gesundheit</a>
 </div></nav>
 
 <script>
@@ -361,9 +422,9 @@ function renderHeute(){
   const rd=readiness(day);
   let lv=reco&&reco.level||rd.level,lab=reco&&reco.label||rd.label,items,why,src;
   if(acc){items=(acc.result.vorschlag.einheiten||[]);why='Dein Wunsch, von Claude geprüft: '+(acc.result.kurz||'');src='Wunsch übernommen';}
-  else if(reco){items=reco.items||[];why=reco.reason||'';src=(reco.src==='feedback'?'Nach deiner Nachricht angepasst':'Empfehlung von Claude')+(reco.at?' · '+new Date(reco.at).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr':'');}
+  else if(reco){items=(reco.items||[]).filter(x=>x.k!=='rest');why=reco.reason||'';src=(reco.src==='feedback'?'Nach deiner Nachricht angepasst':reco.src==='erholung'?'Erholungsblock':'Empfehlung von Claude')+(reco.at?' · '+new Date(reco.at).toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr':'');}
   else{const p=planned(TODAY);items=adapt(p,TODAY);if(rd.level==='rot')items=[];else if(rd.level==='gelb')items=items.map(s=>s.hard?{...s,t:'Lauf locker 30 min',d:'Statt '+s.t+'. Puls 135 bis 150.',hard:false}:s);why=rd.why;src=p?'Aus deinem Plan, nach den Regeln angepasst':'Kein Plan für heute hinterlegt';}
-  const title=items.length?items.map(s=>s.t.replace(/ · .*/,'')).join(' + '):'Ruhetag';
+  const title=reco&&reco.src==='erholung'&&!acc?reco.title:items.length?items.map(s=>s.t.replace(/ · .*/,'')).join(' + '):'Ruhetag';
   const todayActs=S.acts.filter(a=>a.date===TODAY&&['run','bike','strength'].includes(a.k));
   const done=day&&day.done,tmr=m[addDays(TODAY,1)],prev=tmr&&tmr.reco;
   if(done||todayActs.length){
@@ -374,7 +435,10 @@ function renderHeute(){
       <p class="why">${esc(done&&done.text||'Die Auswertung kommt mit dem nächsten Update. Du kannst es oben mit dem Knopf sofort starten.')}</p>
       ${prev?`<div class="next"><span class="sm">Morgen${prev.preview?' (Vorschau)':''}</span><b>${esc(prev.title||'')}</b></div>`:''}`;
   } else {
-    $('#hero').innerHTML=`<div class="date">${esc(dLong(TODAY))} · ${esc(src)}</div><h2>${esc(title)}</h2>${chip(lv,lab)}${sessList(items)}${why?`<p class="why">${esc(why)}</p>`:''}`;
+    const ck=day&&day.check,CK={machbar:'Training machbar',locker:'Nur locker',pause:'Heute Pause',erholung:'Erholung'};
+    const nc=ck?`<p class="ncheck"><span class="ndot ${esc(ck.verdict)}" aria-hidden="true"></span><b>Nacht-Check: ${esc(CK[ck.verdict]||'')}.</b> ${esc(ck.text||'')}<span class="nd">${esc(ck.detail||'')}</span></p>`
+      :(!day||day.rhr==null)?`<p class="ncheck"><span class="ndot offen" aria-hidden="true"></span><b>Nacht-Check:</b> Die Werte von heute Nacht fehlen noch. Sobald die Uhr synchronisiert ist, oben auf Aktualisieren tippen.</p>`:'';
+    $('#hero').innerHTML=`<div class="date">${esc(dLong(TODAY))} · ${esc(src)}</div><h2>${esc(title)}</h2>${chip(lv,lab)}${nc}${sessList(items)}${why?`<p class="why">${esc(why)}</p>`:''}`;
   }
   renderFb();
   /* Tiles */
@@ -397,7 +461,7 @@ function renderHeute(){
   const mon=addDays(TODAY,-wdi(TODAY));
   const KS={run:'Lauf',bike:'Rad',strength:'Kraft'};
   $('#week').innerHTML=WD.map((w,i)=>{const ds=addDays(mon,i);const rr=ds>=TODAY&&m[ds]&&m[ds].reco;
-    const p=rr&&rr.src==='feedback'?(rr.items||[]).filter(x=>x.k!=='rest').map(x=>({...x,short:(KS[x.k]||x.t)+(x.min&&KS[x.k]?' '+x.min:'')})):adapt(planned(ds)||[],ds);const acts=S.acts.filter(a=>a.date===ds);
+    const p=rr&&rr.src==='erholung'?[{k:'rest',t:'Erholung',short:'Erholung'}]:rr&&rr.src==='feedback'?(rr.items||[]).filter(x=>x.k!=='rest').map(x=>({...x,short:(KS[x.k]||x.t)+(x.min&&KS[x.k]?' '+x.min:'')})):adapt(planned(ds)||[],ds);const acts=S.acts.filter(a=>a.date===ds);
     const s=p.map(x=>{const done=acts.some(a=>a.k===x.k);const past=ds<TODAY;return`<span class="s ${kcls(x.k)}">${esc(x.short||x.t)}${done?' <span class="done" aria-label="erledigt">✓</span>':past&&x.k!=='rest'?' <span class="miss" aria-label="nicht aufgezeichnet">–</span>':''}</span>`}).join('');
     const extra=acts.filter(a=>!p.some(x=>x.k===a.k)).map(a=>`<span class="s ${kcls(a.k)}">${esc(a.short||a.name)} <span class="done">✓</span></span>`).join('');
     return`<div class="wd ${ds===TODAY?'today':''}"><div class="n">${w} ${esc(dShort(ds))}</div>${s||extra?s+extra:'<span class="mute">frei</span>'}</div>`}).join('');
@@ -563,7 +627,7 @@ $('#wnote').addEventListener('click',e=>{if(e.target.id==='needKey'){e.preventDe
 $('#wres').addEventListener('click',e=>{const a=e.target.closest('[data-acc]'),d=e.target.closest('[data-dis]');if(a)setStatus(a.dataset.acc,'übernommen');if(d)setStatus(d.dataset.dis,'verworfen')});
 
 /* ---------- Routing ---------- */
-const VIEWS=['heute','ziele','verlauf','wunsch'];
+const VIEWS=['heute','ziele','verlauf','wunsch','essen'];
 let curView=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'heute';
 document.querySelector('.tabs').addEventListener('click',e=>{const a=e.target.closest('a[data-v]');if(!a)return;e.preventDefault();curView=a.dataset.v;try{history.replaceState(null,'','#'+curView)}catch(x){}route()});
 function route(){const v=curView;
@@ -575,6 +639,7 @@ function renderAll(){const v=curView;
   if(v==='ziele')try{renderZiele()}catch(e){console.error(e)}
   if(v==='verlauf')try{renderVerlauf()}catch(e){console.error(e)}
   if(v==='wunsch')try{renderWunsch()}catch(e){console.error(e)}
+  if(v==='essen')try{renderEssen()}catch(e){console.error(e)}
   syncLabel()}
 function syncLabel(){const st=S.status;const t=$('#syncTxt');if(busy||pend)return;if(!st||!st.updatedAt){t.textContent='';return}
   const d=new Date(st.updatedAt);t.textContent='Stand '+(iso(d)===TODAY?'heute':d.toLocaleDateString('de-DE',{day:'numeric',month:'numeric'}))+' '+d.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})}
@@ -602,12 +667,12 @@ function merge(data,d){
   for(const x of d.days||[]){if(!x||!x.date)continue;const i=data.days.findIndex(y=>y.date===x.date);if(i<0)data.days.push({...x});else data.days[i]={...data.days[i],...x}}
   for(const x of d.activities||[]){if(!x||x.id==null)continue;const id=String(x.id),i=data.activities.findIndex(y=>String(y.id)===id);if(i<0)data.activities.push({...x,id});else data.activities[i]={...data.activities[i],...x,id}}
   for(const[k,v]of Object.entries(d.status||{})){if(v===null)delete data.status[k];else data.status[k]=v}
-  if(d.plan)data.plan=d.plan;if(d.config)data.config={...(data.config||{}),...d.config};return data}
+  if(d.plan)data.plan=d.plan;if(d.config)data.config={...(data.config||{}),...d.config};if(d.nutriProfile)data.nutriProfile={...(data.nutriProfile||{}),...d.nutriProfile};return data}
 async function decryptAll(pk){
   const data=await openBox(JSON.parse(files.data),pk);
   for(const line of (files.upd||'').split('\n')){if(!line.trim())continue;try{merge(data,await openBox(JSON.parse(line),pk))}catch(e){console.error('Update-Zeile übersprungen',e)}}
   return data}
-function apply(d){S.feedback=d.feedback||[];S.plan=d.plan||null;S.status=d.status||null;S.config=d.config||null;S.days=d.days||[];S.acts=(d.activities||[]).map(a=>({...a,id:String(a.id)}));S.loaded.data=1}
+function apply(d){S.food=d.food||[];S.foodReports=d.foodReports||{};S.foodWeek=d.foodWeek||null;S.nutriProfile=d.nutriProfile||null;S.recovery=d.recovery||[];S.feedback=d.feedback||[];S.plan=d.plan||null;S.status=d.status||null;S.config=d.config||null;S.days=d.days||[];S.acts=(d.activities||[]).map(a=>({...a,id:String(a.id)}));S.loaded.data=1}
 function saveWishes(){LS.set('tr_wishes',JSON.stringify(S.wishes.slice(0,60)))}
 try{S.wishes=JSON.parse(LS.get('tr_wishes')||'[]')}catch(e){S.wishes=[]}
 const files={key:LS.get('tr_keybox'),data:LS.get('tr_data'),upd:LS.get('tr_upd')||''};
@@ -618,7 +683,7 @@ async function unlock(pw,quiet){
   catch(e){console.error(e);if(!quiet)$('#gateErr').textContent='Die Daten ließen sich nicht öffnen.';return false}
 }
 async function getText(name){const r=await fetch(name+'?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error(name+' '+r.status);return r.text()}
-const APPV='2026-12-08-2';
+const APPV='2026-12-09-1';
 async function checkVersion(){try{const v=(await getText('version.txt')).trim();if(v&&v!==APPV&&sessionStorage.getItem('tr_v')!==v){sessionStorage.setItem('tr_v',v);location.replace(location.pathname+'?v='+encodeURIComponent(v)+location.hash);return true}}catch(e){}return false}
 async function load(manual){
   if(busy)return;checkVersion();busy=true;const t=$('#syncTxt');if(manual)t.textContent='Lade …';
@@ -652,7 +717,13 @@ async function startUpdate(fb){
 async function lastRun(){
   try{const r=await fetch(GH+'/workflows/update.yml/runs?event=workflow_dispatch&per_page=1',{headers:ghHead(),cache:'no-store'});if(!r.ok)return null;
     const run=((await r.json()).workflow_runs||[])[0];return run&&new Date(run.created_at).getTime()>pend.since-90000?run:null}catch(e){return null}}
-function finish(msg,isErr){const ids=pend&&pend.msgs||[];pend=null;$('#syncBtn').disabled=false;if(isErr){$('#syncTxt').textContent='Update fehlgeschlagen';note(msg);if(ids.length){const L=msgs();L.forEach(x=>{if(ids.includes(x.at)&&x.state==='sent')x.state='queued'});saveMsgs(L)}}else{note('');syncLabel()}renderFb();if(!isErr)setTimeout(flushQueue,300)}
+function finish(msg,isErr){const P=pend||{},ids=P.msgs||[],fids=P.foods||[];pend=null;$('#syncBtn').disabled=false;
+  if(isErr){$('#syncTxt').textContent='Update fehlgeschlagen';note(msg);
+    if(ids.length){const L=msgs();L.forEach(x=>{if(ids.includes(x.at)&&x.state==='sent')x.state='queued'});saveMsgs(L)}
+    if(fids.length){const F=foods();F.forEach(x=>{if(fids.includes(x.at)&&x.state==='sent')x.state='queued'});saveFoods(F)}
+    if(P.prof&&!LS.get('tr_profq'))LS.set('tr_profq',JSON.stringify(P.prof));if(P.week)LS.set('tr_weekq','queued')}
+  else{note('');syncLabel();if(P.week)LS.del('tr_weekq');if(P.prof)LS.del('tr_profsent')}
+  renderFb();if(curView==='essen')renderEssen();if(!isErr)setTimeout(flushQueue,300)}
 async function poll(){
   if(!pend)return;
   const age=Date.now()-pend.since;
@@ -716,14 +787,28 @@ NACHRICHT: ${text}`;
   const j=await res.json();const txt=(j.content||[]).filter(c=>c.type==='text').map(c=>c.text).join('');
   try{const r=JSON.parse(txt.slice(txt.indexOf('{'),txt.lastIndexOf('}')+1));return r&&r.antwort?String(r.antwort):null}catch(e){return null}
 }
+function foods(){try{return JSON.parse(LS.get('tr_food')||'[]')}catch(e){return[]}}
+function saveFoods(L){LS.set('tr_food',JSON.stringify(L.slice(-40)))}
 async function flushQueue(){
   if(pend||!LS.get('tr_gh'))return false;
-  const L=msgs();const q=L.filter(x=>x.state==='queued').slice(-5);if(!q.length)return false;
-  try{const box=await sealPub({msgs:q.map(({date,text,at,sofort})=>({date,text,at,sofort:sofort||null}))});
+  const q=msgs().filter(x=>x.state==='queued').slice(-5),fq=foods().filter(x=>x.state==='queued').slice(-6);
+  let prof=null;try{prof=JSON.parse(LS.get('tr_profq')||'null')}catch(e){}
+  const week=LS.get('tr_weekq')==='queued';
+  if(!q.length&&!fq.length&&!prof&&!week)return false;
+  const payload={};
+  if(q.length)payload.msgs=q.map(({date,text,at,sofort})=>({date,text,at,sofort:sofort||null}));
+  if(fq.length)payload.food=fq.map(({date,text,at})=>({date,text,at}));
+  if(prof)payload.profile=prof;if(week)payload.weekReport=true;
+  try{const box=await sealPub(payload);
     const ok=await startUpdate(btoa(JSON.stringify(box)));
-    if(ok){const ids=q.map(x=>x.at);const L2=msgs();L2.forEach(x=>{if(ids.includes(x.at))x.state='sent'});saveMsgs(L2);pend.msgs=ids}}
-  catch(e){note('Die Nachricht konnte nicht verschickt werden ('+(e&&e.message||'Fehler')+').')}
-  renderFb();return true}
+    if(ok){const ids=q.map(x=>x.at),fids=fq.map(x=>x.at);
+      const L=msgs();L.forEach(x=>{if(ids.includes(x.at))x.state='sent'});saveMsgs(L);
+      const F=foods();F.forEach(x=>{if(fids.includes(x.at))x.state='sent'});saveFoods(F);
+      if(prof){LS.set('tr_profsent',JSON.stringify(prof));LS.del('tr_profq')}
+      if(week)LS.set('tr_weekq','sent');
+      pend.msgs=ids;pend.foods=fids;pend.prof=prof;pend.week=week}}
+  catch(e){note('Das konnte nicht verschickt werden ('+(e&&e.message||'Fehler')+').')}
+  renderFb();if(curView==='essen')renderEssen();return true}
 async function sendMsg(){
   const ta=$('#fbText'),text=ta.value.trim();if(!text){ta.focus();return}
   const b=$('#fbSend');b.disabled=true;
@@ -735,6 +820,97 @@ async function sendMsg(){
   if(LS.get('tr_gh'))await flushQueue();
 }
 $('#askForm').addEventListener('submit',e=>{e.preventDefault();sendMsg()});
+
+/* ---------- GESUNDHEIT & ESSEN ---------- */
+const SRC={'ACSM 2016':'Thomas, Erdman, Burke: Nutrition and Athletic Performance (ACSM, Academy of Nutrition and Dietetics, Dietitians of Canada). Med Sci Sports Exerc 2016',
+  'ISSN Timing 2017':'Kerksick et al.: ISSN Position Stand Nutrient Timing. J Int Soc Sports Nutr 2017',
+  'ISSN Protein 2017':'Jäger et al.: ISSN Position Stand Protein and Exercise. J Int Soc Sports Nutr 2017',
+  'ISSN Probiotika 2019':'Jäger et al.: ISSN Position Stand Probiotics. J Int Soc Sports Nutr 2019',
+  'IOC Supplemente 2018':'Maughan et al.: IOC Consensus Statement Dietary Supplements and the High-Performance Athlete. Br J Sports Med 2018',
+  'IOC REDs 2023':'Mountjoy et al.: IOC Consensus Statement on Relative Energy Deficiency in Sport. Br J Sports Med 2023',
+  'Walsh 2018':'Walsh: Recommendations to maintain immune health in athletes. Eur J Sport Sci 2018',
+  'Cochrane Vitamin C 2013':'Hemilä, Chalker: Vitamin C for preventing and treating the common cold. Cochrane Review 2013',
+  'Hemilä Zink 2017':'Hemilä: Zinc lozenges and the common cold. JRSM Open 2017',
+  'Martineau 2017':'Martineau et al.: Vitamin D supplementation to prevent acute respiratory tract infections. BMJ 2017',
+  'Prather 2015':'Prather et al.: Behaviorally assessed sleep and susceptibility to the common cold. Sleep 2015',
+  'DGE':'Referenzwerte der Deutschen Gesellschaft für Ernährung'};
+const EVID=[
+  ['Kohlenhydrate passend zum Training: etwa 3–5 g pro kg Körpergewicht an leichten Tagen, 5–7 g bei rund einer Stunde moderatem Training, 6–10 g bei 1 bis 3 Stunden.','stark','ACSM 2016'],
+  ['Bei intensiveren Einheiten über 60 Minuten unterwegs 30–60 g Kohlenhydrate pro Stunde, zum Beispiel Sportgetränk, Banane oder Gel.','stark','ISSN Timing 2017'],
+  ['Eiweiß 1,2–2,0 g pro kg am Tag, auf mehrere Mahlzeiten verteilt, auch nach dem Training.','stark','ACSM 2016'],
+  ['Dauerhaft zu wenig Energie erhöht das Risiko für Infekte, Verletzungen und Leistungseinbrüche.','stark','IOC REDs 2023'],
+  ['Mindestens 7 Stunden Schlaf. Wer unter 6 Stunden schlief, erkrankte in einer Studie nach Kontakt mit Erkältungsviren etwa viermal so oft.','mittel','Prather 2015'],
+  ['Vitamin C: Bei Menschen unter starker körperlicher Belastung, darunter Marathonläufer, halbierte die regelmäßige Einnahme von mindestens 0,2 g am Tag das Erkältungsrisiko. In der Allgemeinbevölkerung gab es keinen Effekt. Gute Quellen sind Paprika, Kiwi, Brokkoli und Zitrusfrüchte.','mittel','Cochrane Vitamin C 2013'],
+  ['Vitamin D schützt vor Atemwegsinfekten vor allem bei niedrigem Spiegel und täglicher oder wöchentlicher Einnahme. Große Einzeldosen wirkten nicht.','mittel','Martineau 2017'],
+  ['Zink-Lutschtabletten mit über 75 mg Zink am Tag, nur für wenige Tage ab den ersten Erkältungszeichen, verkürzten Erkältungen im Mittel um etwa ein Drittel. Niedrig dosierte zeigten keinen Effekt.','mittel','Hemilä Zink 2017'],
+  ['Probiotika mit bestimmten Lactobacillus- und Bifidobacterium-Stämmen können Atemwegsinfekte bei Sportlern etwas seltener oder kürzer machen. Die Wirkung hängt vom Stamm ab.','schwach','ISSN Probiotika 2019'],
+  ['Obst, Gemüse, Hülsenfrüchte, Vollkorn und Nüsse liefern Folat, Kalium, Magnesium und Ballaststoffe. Die DGE empfiehlt mindestens 30 g Ballaststoffe am Tag.','stark','DGE']];
+const evi=(e,q)=>e?`<span class="evi ${esc(e)}">${esc(e)}${q?' · '+esc(q):''}</span>`:'';
+let fdOff=0;
+function renderEssen(){
+  const ds=addDays(TODAY,fdOff);
+  document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-checked',String(Number(b.dataset.fd)===fdOff)));
+  const srv=(S.food||[]).filter(f=>f.date===ds),ats=new Set((S.food||[]).map(f=>f.at));
+  let F=foods();const keep=F.filter(x=>!ats.has(x.at)&&x.date>=addDays(TODAY,-3));if(keep.length!==F.length){F=keep;saveFoods(F)}
+  const loc=F.filter(x=>x.date===ds);
+  const st=x=>x.state==='queued'?(pend?'Wartet auf das laufende Update …':'Wartet auf den Versand …'):'Wird ausgewertet, dauert 1 bis 2 Minuten …';
+  $('#foodList').innerHTML=[...srv.map(f=>({at:f.at,h:`<div class="fe"><span class="ft">${esc(hm(f.at))}</span>${esc(f.text)}</div>`})),
+    ...loc.map(x=>({at:x.at,h:`<div class="fe"><span class="ft">${esc(hm(x.at))} · ${esc(st(x))}</span>${esc(x.text)}</div>`}))].sort((p,q)=>p.at<q.at?-1:1).map(r=>r.h).join('');
+  const r=(S.foodReports||{})[ds];
+  const stale=loc.length||(r&&srv.length&&r.basis&&srv.at(-1).at>r.basis.lastAt);
+  const li=a=>(a||[]).map(x=>`<li>${esc(x)}</li>`).join('');
+  if(r){$('#foodRep').innerHTML=`<div class="rep"><div class="rh"><b>Tagesbericht ${esc(dLong(ds))}</b><span class="sm mute">Stand ${esc(hm(r.at))} Uhr</span></div>
+    ${stale?'<p class="sm" style="font-weight:600">Wird mit deinem neuen Eintrag aktualisiert …</p>':''}
+    <p class="lead">${esc(r.kurz||'')}</p>
+    ${r.hinweis?`<p class="hinw">${esc(r.hinweis)}</p>`:''}
+    ${r.training?`<h3>Training und Erholung</h3><p>${esc(r.training)}</p>`:''}
+    ${r.heuteNoch&&ds===TODAY?`<h3>Heute noch</h3><p>${esc(r.heuteNoch)}</p>`:''}
+    ${(r.gut||[]).length?`<h3>Gut so</h3><ul>${li(r.gut)}</ul>`:''}
+    ${(r.luecken||[]).length?`<h3>Wahrscheinlich knapp</h3><ul>${r.luecken.map(x=>`<li><b>${esc(x.was)}</b>: ${esc(x.warum||'')}${(x.lebensmittel||[]).length?`<span class="foods">Gut dafür: ${esc(x.lebensmittel.join(', '))}</span>`:''}</li>`).join('')}</ul>`:''}
+    ${(r.tipps||[]).length?`<h3>Tipps</h3><ul>${r.tipps.map(x=>`<li>${esc(x.text)}${evi(x.evidenz,x.quelle)}</li>`).join('')}</ul>`:''}
+    ${(r.infekt||[]).length?`<h3>Infektschutz</h3><ul>${r.infekt.map(x=>`<li>${esc(x.text)}${evi(x.evidenz,x.quelle)}</li>`).join('')}</ul>`:''}
+    ${r.morgen?`<h3>Morgen</h3><p>${esc(r.morgen)}</p>`:''}</div>`}
+  else $('#foodRep').innerHTML=srv.length||loc.length?'<div class="rep"><p class="mute" style="margin:0">Der Tagesbericht kommt mit dem nächsten Update.</p></div>':'';
+  const w=S.foodWeek,wq=LS.get('tr_weekq');
+  const wbtn=`<div class="wrow"><button class="btn" id="weekBtn" type="button" ${wq?'disabled':''}>${wq?'Wochenblick wird erstellt …':'Wochenblick jetzt erstellen'}</button></div>`;
+  $('#foodWeek').innerHTML=w?`<div class="rep" style="margin-top:8px"><div class="rh"><b>${esc(dShort(w.from))} bis ${esc(dShort(w.to))}</b><span class="sm mute">${esc(w.days||0)} ${w.days===1?'Tag':'Tage'} mit Einträgen</span></div>
+    <p class="lead">${esc(w.kurz||'')}</p>${w.hinweis?`<p class="hinw">${esc(w.hinweis)}</p>`:''}
+    ${(w.muster||[]).length?`<h3>Muster</h3><ul>${li(w.muster)}</ul>`:''}
+    ${(w.staerken||[]).length?`<h3>Gut so</h3><ul>${li(w.staerken)}</ul>`:''}
+    ${(w.luecken||[]).length?`<h3>Wahrscheinlich knapp</h3><ul>${w.luecken.map(x=>`<li><b>${esc(x.was)}</b>: ${esc(x.warum||'')}${(x.lebensmittel||[]).length?`<span class="foods">Gut dafür: ${esc(x.lebensmittel.join(', '))}</span>`:''}</li>`).join('')}</ul>`:''}
+    ${(w.lebensmittel||[]).length?`<h3>Lebensmittel für dich</h3><ul>${w.lebensmittel.map(x=>`<li><b>${esc(x.was)}</b>: ${esc(x.warum||'')}${evi(x.evidenz,x.quelle)}</li>`).join('')}</ul>`:''}
+    ${(w.infekt||[]).length?`<h3>Infektschutz</h3><ul>${w.infekt.map(x=>`<li>${esc(x.text)}${evi(x.evidenz,x.quelle)}</li>`).join('')}</ul>`:''}
+    ${w.fokus?`<h3>Fokus nächste Woche</h3><p>${esc(w.fokus)}</p>`:''}${wbtn}</div>`
+    :`<div class="rep" style="margin-top:8px"><p class="mute" style="margin:0">Sonntagabend fasst Claude deine Woche automatisch zusammen, wenn du an mindestens drei Tagen etwas eingetragen hast.</p>${wbtn}</div>`;
+  $('#evid').innerHTML=`<ul>${EVID.map(([t,e,q])=>`<li>${esc(t)}${evi(e,q)}</li>`).join('')}</ul><p class="sm mute" style="margin:12px 0 0">Stark: Metaanalysen oder Konsens von Fachgesellschaften. Mittel: mehrere Studien, nicht ganz einheitlich. Schwach: wenige Studien.</p>`;
+  $('#srcList').innerHTML=Object.entries(SRC).map(([k,v])=>`<li><b>${esc(k)}</b>: ${esc(v)}</li>`).join('');
+  let pq=null;try{pq=JSON.parse(LS.get('tr_profq')||LS.get('tr_profsent')||'null')}catch(e){}
+  const pr=pq||S.nutriProfile||{};
+  if(!$('#profFold').open){$('#pWeight').value=pr.weight||'';$('#pSupp').value=pr.supplements||'';$('#pDiet').value=pr.diet||''}
+  $('#pNote').textContent=LS.get('tr_profq')||LS.get('tr_profsent')?'Wird gespeichert …':'';
+}
+document.querySelector('.seg').addEventListener('click',e=>{const b=e.target.closest('button[data-fd]');if(!b)return;fdOff=Number(b.dataset.fd);renderEssen()});
+$('#foodSend').addEventListener('click',async()=>{
+  const ta=$('#foodText'),text=ta.value.trim();if(!text){ta.focus();return}
+  if(!LS.get('tr_gh')){openSettings('Zum Speichern braucht die App den GitHub-Schlüssel.');return}
+  const F=foods();F.push({date:addDays(TODAY,fdOff),text,at:new Date().toISOString(),state:'queued'});saveFoods(F);
+  ta.value='';renderEssen();await flushQueue();renderEssen()});
+$('#foodWeek').addEventListener('click',async e=>{if(!e.target.closest('#weekBtn'))return;if(!LS.get('tr_gh')){openSettings('Dafür braucht die App den GitHub-Schlüssel.');return}LS.set('tr_weekq','queued');renderEssen();await flushQueue();renderEssen()});
+$('#pSave').addEventListener('click',async()=>{
+  if(!LS.get('tr_gh')){openSettings('Zum Speichern braucht die App den GitHub-Schlüssel.');return}
+  const w=parseFloat(String($('#pWeight').value).replace(',','.'));
+  LS.set('tr_profq',JSON.stringify({weight:w>=35&&w<=150?w:null,supplements:$('#pSupp').value.trim(),diet:$('#pDiet').value.trim()}));
+  $('#profFold').open=false;renderEssen();await flushQueue();renderEssen()});
+(()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return;const btn=$('#micBtn');btn.hidden=false;let rec=null;
+  const off=()=>{rec=null;btn.setAttribute('aria-pressed','false');$('#micTxt').textContent='Diktieren'};
+  btn.addEventListener('click',()=>{if(rec){rec.stop();return}
+    try{rec=new SR()}catch(e){btn.hidden=true;return}
+    rec.lang='de-DE';rec.interimResults=true;rec.continuous=true;
+    const ta=$('#foodText'),base=ta.value.trim()?ta.value.trim()+' ':'';
+    rec.onresult=e=>{let t='';for(const r of e.results)t+=r[0].transcript;ta.value=base+t};
+    rec.onerror=e=>{$('#foodNote').textContent='Diktieren klappt in der App gerade nicht ('+e.error+'). Nimm das Mikrofon auf der Tastatur.';off()};
+    rec.onend=off;
+    try{rec.start();btn.setAttribute('aria-pressed','true');$('#micTxt').textContent='Stopp'}catch(e){off()}})})();
 $('#fbText').addEventListener('input',e=>{const t=e.target;t.style.height='auto';t.style.height=Math.min(t.scrollHeight+2,160)+'px'});
 $('#fbText').addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey)){e.preventDefault();sendMsg()}});
 function openSettings(note){$('#setNote').textContent=note||'';$('#ghKey').value='';$('#ghKey').placeholder=LS.get('tr_gh')?'GitHub-Schlüssel gespeichert':'github_pat_…';$('#apiKey').value='';$('#apiKey').placeholder=LS.get('tr_key')?'Schlüssel gespeichert (zum Ändern neu eingeben)':'sk-ant-…';
